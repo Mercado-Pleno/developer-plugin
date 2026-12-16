@@ -10,7 +10,8 @@
     draft     - rascunho
     proprio   - criado pelo dono do PAT, salvo se ele estiver na coluna Autores
     outro-autor - autor fora da coluna Autores do repositorio (vazia = qualquer autor)
-    aguardando-autor - a ultima acao foi de um revisor (voto ou comentario): a vez e do autor
+    aguardando-autor - o dono do PAT ja votou ou comentou e o autor nao agiu depois. O que os
+                  outros revisores fizeram nao conta: cada um tem a propria lista
     revisado  - ja revisado por esta skill, sem commit nem resposta do autor depois (estado.json)
   Grava prs.json (UTF-8) em -OutDir e imprime um resumo. Somente leitura no Azure DevOps.
 
@@ -192,10 +193,12 @@ function Get-Api([string]$uri) {
   return $res
 }
 
-# Quem agiu por ultimo no PR. Autor: envio de commits ou comentario. Revisor: qualquer outra pessoa que
-# votou ou comentou. Mensagens automaticas, retirada de voto e contas de servico nao contam.
-function Get-LastActivity([string]$prApi, [string]$authorId) {
-  $r = [pscustomobject]@{ push = [DateTime]::MinValue; reply = [DateTime]::MinValue; review = [DateTime]::MinValue; reviewer = ''; action = '' }
+# Quem agiu por ultimo no PR: o autor (commits ou comentario) ou o dono do PAT (voto ou comentario), sempre
+# pelo id. Os outros revisores nao contam: o PR precisa de mais de uma revisao, e a de um nao dispensa a dos
+# demais. Pelo mesmo motivo, resposta do autor numa conversa so com outro revisor tambem nao conta.
+# Mensagens automaticas e retirada de voto sao ignoradas.
+function Get-LastActivity([string]$prApi, [string]$authorId, [string]$myId) {
+  $r = [pscustomobject]@{ push = [DateTime]::MinValue; reply = [DateTime]::MinValue; review = [DateTime]::MinValue; action = '' }
   foreach ($i in (Get-Api "$prApi/iterations?api-version=7.1").value) {
     $d = ([DateTime]$i.createdDate).ToUniversalTime()
     if ($d -gt $r.push) { $r.push = $d }
@@ -203,13 +206,14 @@ function Get-LastActivity([string]$prApi, [string]$authorId) {
   foreach ($t in (Get-Api "$prApi/threads?api-version=7.1").value) {
     if ($t.isDeleted) { continue }
     $kind = if ($t.properties) { [string]$t.properties.CodeReviewThreadType.'$value' } else { '' }
-    foreach ($c in $t.comments) {
-      $isVote = $kind -eq 'VoteUpdate' -and [string]$t.properties.CodeReviewVoteResult.'$value' -ne '0'
-      if ($c.isDeleted -or -not ($isVote -or $c.commentType -eq 'text')) { continue }
-      if ([string]$c.author.descriptor -match '^(svc|s2s)\.' -or [string]$c.author.displayName -match 'Build Service|^Microsoft\.') { continue }
+    $isVote = $kind -eq 'VoteUpdate' -and [string]$t.properties.CodeReviewVoteResult.'$value' -ne '0'
+    $valid = @($t.comments | Where-Object { $_ -and -not $_.isDeleted -and ($isVote -or $_.commentType -eq 'text') })
+    $people = @($valid | ForEach-Object { [string]$_.author.id })
+    $othersOnly = $people -notcontains $myId -and @($people | Where-Object { $_ -ne $authorId }).Count -gt 0
+    foreach ($c in $valid) {
       $d = ([DateTime]$c.publishedDate).ToUniversalTime()
-      if ($c.author.id -eq $authorId) { if (-not $isVote -and $d -gt $r.reply) { $r.reply = $d } }
-      elseif ($d -gt $r.review) { $r.review = $d; $r.reviewer = [string]$c.author.displayName; $r.action = $(if ($isVote) { 'voto' } else { 'comentario' }) }
+      if ($c.author.id -eq $authorId) { if (-not $isVote -and -not $othersOnly -and $d -gt $r.reply) { $r.reply = $d } }
+      elseif ($c.author.id -eq $myId -and $d -gt $r.review) { $r.review = $d; $r.action = $(if ($isVote) { 'voto' } else { 'comentario' }) }
     }
   }
   return $r
@@ -228,7 +232,7 @@ foreach ($r in $repos) {
     if (-not $me.ContainsKey($r.org)) {
       $me[$r.org] = ''
       try { $me[$r.org] = [string](Get-Api "$orgUrl/_apis/connectionData?api-version=7.1-preview.1").authenticatedUser.id }
-      catch { Write-Output "[aviso] Nao identifiquei o dono do PAT em $($r.org): PRs proprios nao serao filtrados." }
+      catch { Write-Output "[aviso] Nao identifiquei o dono do PAT em $($r.org): PRs proprios e os que ele ja revisou no site nao serao filtrados." }
     }
     $found = @{}
     $skip = 0
@@ -247,16 +251,16 @@ foreach ($r in $repos) {
         elseif (-not $IncludeMine -and -not $matched -and $me[$r.org] -and $p.createdBy.id -eq $me[$r.org]) { $status = 'proprio' }
         $act = $null; $newSince = ''
         $wasReviewed = $reviewed.ContainsKey($key)
-        if ($status -eq 'revisar') {
-          try { $act = Get-LastActivity "$projUrl/_apis/git/repositories/$repoEsc/pullRequests/$($p.pullRequestId)" $p.createdBy.id }
+        if ($status -eq 'revisar' -and $me[$r.org]) {
+          try { $act = Get-LastActivity "$projUrl/_apis/git/repositories/$repoEsc/pullRequests/$($p.pullRequestId)" $p.createdBy.id $me[$r.org] }
           catch { Write-Output "[aviso] Nao consegui ler votos e comentarios do PR $($p.pullRequestId): ele continua na lista. $($_.Exception.Message)" }
         }
         if ($act) {
           $authorLast = if ($act.push -gt $act.reply) { $act.push } else { $act.reply }
-          # A revisao feita por esta skill vale como acao de revisor, desde que seja do commit atual.
+          # A revisao feita por esta skill vale como acao do dono do PAT, desde que seja do commit atual.
           $local = [DateTime]::MinValue
           if ($wasReviewed -and $sha -and $reviewed[$key].commit -eq $sha -and $reviewed[$key].reviewedAt) { $local = ([DateTime]$reviewed[$key].reviewedAt).ToUniversalTime() }
-          if ($act.reviewer) { $wasReviewed = $true }
+          if ($act.action) { $wasReviewed = $true }
           if ($act.review -gt $authorLast) { if (-not $IncludeReviewed) { $status = 'aguardando-autor' } }
           elseif ($local -gt $authorLast) { if (-not $IncludeReviewed) { $status = 'revisado' } }
           elseif ($wasReviewed) {
@@ -271,8 +275,8 @@ foreach ($r in $repos) {
           created = $created.ToString('yyyy-MM-dd'); ageDays = [int][Math]::Floor(([DateTime]::UtcNow - $created).TotalDays)
           source = $p.sourceRefName -replace '^refs/heads/', ''; target = $p.targetRefName -replace '^refs/heads/', ''
           commit = $sha; previouslyReviewed = $wasReviewed; newSinceReview = $newSince
-          lastReviewer = $(if ($act) { $act.reviewer } else { '' }); lastReviewAction = $(if ($act) { $act.action } else { '' })
-          lastReviewAt = $(if ($act -and $act.reviewer) { $act.review.ToString('s') + 'Z' } else { '' })
+          lastReviewAction = $(if ($act) { $act.action } else { '' })
+          lastReviewAt = $(if ($act -and $act.action) { $act.review.ToString('s') + 'Z' } else { '' })
           url = "$projUrl/_git/$repoEsc/pullrequest/$($p.pullRequestId)"
           windowDays = $r.days; repoNotes = $r.notes
         }

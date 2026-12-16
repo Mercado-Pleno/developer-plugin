@@ -154,12 +154,15 @@ disponíveis para revisão. Os demais (`antigo`, `draft`, `proprio`,
 `aguardando-autor`, `revisado`, `outro-autor`) aparecem só
 como totais, para o usuário saber o que ficou de fora.
 
-O que decide se um PR já revisado volta à lista é quem agiu por último nele, no Azure DevOps:
+A lista é de quem está usando: o revisor é o **dono do PAT**, identificado pelo id no Azure DevOps. O que
+outros revisores fizeram não tira o PR da lista, porque um PR costuma exigir mais de uma revisão e a de um
+não dispensa a dos demais. O que decide é quem agiu por último, o autor ou o dono do PAT:
 
-- **Autor** (commit ou comentário): está disponível, pois espera revisão.
-- **Revisor** (voto ou comentário de qualquer pessoa que não seja o autor, inclusive feito à mão no site):
-  `aguardando-autor`, fica fora. A revisão feita por esta skill também conta (`revisado`), mesmo sem
-  comentário publicado, até o autor enviar commit ou responder.
+- **Dono do PAT ainda não agiu:** está disponível, mesmo que outros já tenham aprovado ou comentado.
+- **Dono do PAT** (voto ou comentário, inclusive feito à mão no site): `aguardando-autor`, fica fora. A
+  revisão feita por esta skill também conta (`revisado`), mesmo sem comentário publicado.
+- **Autor** (commit ou resposta depois disso): volta a ficar disponível. Resposta do autor numa conversa só
+  com outro revisor não conta.
 
 - `SEM_REPOSITORIOS:` — a lista está vazia: peça as URLs, preencha o arquivo e rode de novo.
 - `[falha]` — aquele repositório não foi consultado. Siga com os outros e informe a falha no resumo:
@@ -192,9 +195,8 @@ Cada PR escolhido abre numa sessão própria. Para revisar nesta conversa, acres
   disponíveis, sem cortar a lista, em ordem crescente de número do PR.
 - `previouslyReviewed: true` ganha um aviso no fim do título, conforme `newSinceReview`: `commit` é "(já
   revisado, com commit novo)", `resposta` é "(já revisado, com resposta do autor)" e vazio é "(já revisado)".
-- Dos que aguardam o autor, mostre o total e o link de cada um, até 10: outra pessoa pode ter revisado, e
-  o usuário talvez queira revisar também. Se perguntarem o motivo, use `lastReviewer`, `lastReviewAction` e
-  `lastReviewAt`.
+- Dos que aguardam o autor, mostre o total e o link de cada um, até 10. Se perguntarem o motivo, use
+  `lastReviewAction` e `lastReviewAt`, que são a última ação do próprio usuário no PR.
 - Encerre o turno com a pergunta. Antes da resposta, não colete contexto, não clone, não abra subagentes
   nem sessões.
 - Revise só os escolhidos. Aceite número do PR, repositório ou autor; se a resposta for ambígua,
