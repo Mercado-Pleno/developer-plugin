@@ -11,5 +11,6 @@ resumo.md
 relatorio*.md
 relatorios/
 clones/
+rascunhos/
 .env
 *.local.*

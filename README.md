@@ -38,7 +38,7 @@ claude plugin update developer-plugin@mercado-pleno
 ```
 /developer-plugin:pr-review 12345
 /developer-plugin:pr-review-lote
-/developer-plugin:pr-review-lote sessoes
+/developer-plugin:pr-review-lote inline
 /developer-plugin:pr-review-lote config
 ```
 
@@ -49,9 +49,9 @@ A `pr-review-lote` primeiro mostra os PRs disponíveis e pergunta quais revisar;
 sua escolha.
 
 Cada PR gera um relatório completo e independente em `<data>/PR-<id>-<repositório>/`, e
-no fim sai um resumo de todos. Com `sessoes`, no app desktop, cada PR é revisado numa sessão própria,
-onde dá para tirar dúvidas e escolher os comentários. Para aprofundar só um, peça depois da revisão:
-"abre uma sessão para o PR 12345".
+no fim sai um resumo de todos. No app desktop, cada PR é revisado numa sessão própria, onde dá para tirar
+dúvidas e escolher os comentários. Com `inline`, ou no terminal, tudo fica na mesma conversa. Para
+aprofundar só um, peça depois da revisão: "abre uma sessão para o PR 12345".
 
 ### Onde ficam os arquivos
 
