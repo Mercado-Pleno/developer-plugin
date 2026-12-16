@@ -1,0 +1,12 @@
+{
+  "name": "mercado-pleno",
+  "description": "Plugins em português para o dia a dia de desenvolvimento com o Claude Code.",
+  "owner": { "name": "Mercado Pleno" },
+  "plugins": [
+    {
+      "name": "developer-plugin",
+      "source": "./plugins/developer-plugin",
+      "description": "Revisão de Pull Requests do Azure DevOps, individual ou em lote"
+    }
+  ]
+}

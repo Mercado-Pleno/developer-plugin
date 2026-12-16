@@ -1,0 +1,9 @@
+{
+  "name": "developer-plugin",
+  "version": "1.1.0",
+  "description": "Revisão de Pull Requests do Azure DevOps, individual ou em lote",
+  "author": { "name": "Mercado Pleno" },
+  "homepage": "https://github.com/Mercado-Pleno/developer-plugin",
+  "repository": "https://github.com/Mercado-Pleno/developer-plugin",
+  "license": "MIT"
+}

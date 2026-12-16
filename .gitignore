@@ -1,0 +1,15 @@
+# Dados locais: nunca versionar
+repositorios.md
+estado.json
+prs.json
+context.md
+diff.patch
+changes.json
+comentarios.json
+abertura.md
+resumo.md
+relatorio*.md
+relatorios/
+clones/
+.env
+*.local.*
