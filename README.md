@@ -46,7 +46,8 @@ Ou em linguagem natural: "revisa os PRs abertos", "adiciona este repositório na
 "revisa os PRs dos últimos 30 dias".
 
 A `pr-review-lote` primeiro mostra os PRs disponíveis e pergunta quais revisar; nada é analisado antes da
-sua escolha.
+sua escolha. Se a última ação num PR foi de um revisor (voto ou comentário), ele sai da lista até o autor enviar
+commit ou responder.
 
 Cada PR gera um relatório completo e independente em `<data>/PR-<id>-<repositório>/`, e
 no fim sai um resumo de todos. No app desktop, cada PR é revisado numa sessão própria, onde dá para tirar

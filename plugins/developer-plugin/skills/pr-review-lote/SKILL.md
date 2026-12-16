@@ -147,11 +147,19 @@ Vale para `config` e para pedidos diretos ("adiciona o repo X", "tira o Y", "mud
 | só um repositório (aceita `*`) | `-Repo "Nome*"` |
 | incluir rascunhos | `-IncludeDrafts` |
 | incluir os próprios PRs (já entram onde o usuário está em `Autores`) | `-IncludeMine` |
-| revisar de novo mesmo sem commit novo | `-IncludeReviewed` |
+| incluir os já revisados e os que aguardam o autor | `-IncludeReviewed` |
 
 Leia o `prs.json` indicado em `PRS:`. Cada PR vem com um `status`; os `revisar` são os
-disponíveis para revisão. Os demais (`antigo`, `draft`, `proprio`, `revisado`, `outro-autor`) aparecem só
+disponíveis para revisão. Os demais (`antigo`, `draft`, `proprio`,
+`aguardando-autor`, `revisado`, `outro-autor`) aparecem só
 como totais, para o usuário saber o que ficou de fora.
+
+O que decide se um PR já revisado volta à lista é quem agiu por último nele, no Azure DevOps:
+
+- **Autor** (commit ou comentário): está disponível, pois espera revisão.
+- **Revisor** (voto ou comentário de qualquer pessoa que não seja o autor, inclusive feito à mão no site):
+  `aguardando-autor`, fica fora. A revisão feita por esta skill também conta (`revisado`), mesmo sem
+  comentário publicado, até o autor enviar commit ou responder.
 
 - `SEM_REPOSITORIOS:` — a lista está vazia: peça as URLs, preencha o arquivo e rode de novo.
 - `[falha]` — aquele repositório não foi consultado. Siga com os outros e informe a falha no resumo:
@@ -174,7 +182,7 @@ como "revisa todos os PRs abertos" também passam por aqui: o usuário ainda nã
 | [12350](<url>) | Pedidos.Api | <título> (já revisado, com commit novo) | João Lima | 5 d |
 | [12361](<url>) | Pedidos.Api | <título> | Maria Souza | 3 d |
 
-Fora da lista: 4 já revisados sem commit novo · 2 rascunhos · 23 antigos · 1 repositório com falha (<nome>: <motivo>)
+Fora da lista: 3 aguardando o autor ([12290](<url>), [12310](<url>), [12344](<url>)) · 4 já revisados · 2 rascunhos · 23 antigos · 1 repositório com falha (<nome>: <motivo>)
 
 Quais devo revisar? Ex.: `12301, 12361` · `todos` · `todos do Pedidos.Api` · `nenhum`
 Cada PR escolhido abre numa sessão própria. Para revisar nesta conversa, acrescente `inline`.
@@ -182,8 +190,11 @@ Cada PR escolhido abre numa sessão própria. Para revisar nesta conversa, acres
 
 - Use exatamente essas colunas, com o número do PR como link e o título completo. Mostre todos os
   disponíveis, sem cortar a lista, em ordem crescente de número do PR.
-- `previouslyReviewed: true` recebe "(já revisado, com commit novo)" no fim do título; com
-  `-IncludeReviewed`, se o commit for o mesmo, "(já revisado)".
+- `previouslyReviewed: true` ganha um aviso no fim do título, conforme `newSinceReview`: `commit` é "(já
+  revisado, com commit novo)", `resposta` é "(já revisado, com resposta do autor)" e vazio é "(já revisado)".
+- Dos que aguardam o autor, mostre o total e o link de cada um, até 10: outra pessoa pode ter revisado, e
+  o usuário talvez queira revisar também. Se perguntarem o motivo, use `lastReviewer`, `lastReviewAction` e
+  `lastReviewAt`.
 - Encerre o turno com a pergunta. Antes da resposta, não colete contexto, não clone, não abra subagentes
   nem sessões.
 - Revise só os escolhidos. Aceite número do PR, repositório ou autor; se a resposta for ambígua,
@@ -277,7 +288,7 @@ Ordene os PRs pela gravidade: primeiro os que têm alta, depois média. Os códi
 ## Fora desta revisão
 - Disponíveis, mas não escolhidos: [12301](<url>)
 - Antigos, ainda abertos: 23 em 4 repositórios; os mais recentes: [12001](<url>) (17 d)
-- Já revisados, sem commit novo: [12300](<url>)
+- Aguardando o autor: [12290](<url>) · Já revisados: [12300](<url>)
 - De autores fora da lista: 4 em Clientes.App
 - Falha ao consultar: <repositório> — <motivo>
 ```

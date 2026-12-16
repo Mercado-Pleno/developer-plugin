@@ -10,7 +10,8 @@
     draft     - rascunho
     proprio   - criado pelo dono do PAT, salvo se ele estiver na coluna Autores
     outro-autor - autor fora da coluna Autores do repositorio (vazia = qualquer autor)
-    revisado  - ja revisado neste mesmo commit (estado.json)
+    aguardando-autor - a ultima acao foi de um revisor (voto ou comentario): a vez e do autor
+    revisado  - ja revisado por esta skill, sem commit nem resposta do autor depois (estado.json)
   Grava prs.json (UTF-8) em -OutDir e imprime um resumo. Somente leitura no Azure DevOps.
 
 .PARAMETER Days
@@ -36,7 +37,7 @@
   Inclui os PRs do dono do PAT.
 
 .PARAMETER IncludeReviewed
-  Inclui PRs ja revisados no mesmo commit.
+  Inclui tambem os PRs aguardando-autor e revisado.
 
 .NOTES
   Requer AZURE_DEVOPS_PAT. Arquivo em ASCII puro: o PowerShell 5.1 le .ps1 sem BOM como ANSI.
@@ -191,6 +192,29 @@ function Get-Api([string]$uri) {
   return $res
 }
 
+# Quem agiu por ultimo no PR. Autor: envio de commits ou comentario. Revisor: qualquer outra pessoa que
+# votou ou comentou. Mensagens automaticas, retirada de voto e contas de servico nao contam.
+function Get-LastActivity([string]$prApi, [string]$authorId) {
+  $r = [pscustomobject]@{ push = [DateTime]::MinValue; reply = [DateTime]::MinValue; review = [DateTime]::MinValue; reviewer = ''; action = '' }
+  foreach ($i in (Get-Api "$prApi/iterations?api-version=7.1").value) {
+    $d = ([DateTime]$i.createdDate).ToUniversalTime()
+    if ($d -gt $r.push) { $r.push = $d }
+  }
+  foreach ($t in (Get-Api "$prApi/threads?api-version=7.1").value) {
+    if ($t.isDeleted) { continue }
+    $kind = if ($t.properties) { [string]$t.properties.CodeReviewThreadType.'$value' } else { '' }
+    foreach ($c in $t.comments) {
+      $isVote = $kind -eq 'VoteUpdate' -and [string]$t.properties.CodeReviewVoteResult.'$value' -ne '0'
+      if ($c.isDeleted -or -not ($isVote -or $c.commentType -eq 'text')) { continue }
+      if ([string]$c.author.descriptor -match '^(svc|s2s)\.' -or [string]$c.author.displayName -match 'Build Service|^Microsoft\.') { continue }
+      $d = ([DateTime]$c.publishedDate).ToUniversalTime()
+      if ($c.author.id -eq $authorId) { if (-not $isVote -and $d -gt $r.reply) { $r.reply = $d } }
+      elseif ($d -gt $r.review) { $r.review = $d; $r.reviewer = [string]$c.author.displayName; $r.action = $(if ($isVote) { 'voto' } else { 'comentario' }) }
+    }
+  }
+  return $r
+}
+
 # ---------- consulta ----------
 $me = @{}
 $prs = @()
@@ -221,13 +245,34 @@ foreach ($r in $repos) {
         elseif ($created -lt $since) { $status = 'antigo' }
         elseif ($p.isDraft -and -not $IncludeDrafts) { $status = 'draft' }
         elseif (-not $IncludeMine -and -not $matched -and $me[$r.org] -and $p.createdBy.id -eq $me[$r.org]) { $status = 'proprio' }
-        elseif (-not $IncludeReviewed -and $sha -and $reviewed.ContainsKey($key) -and $reviewed[$key].commit -eq $sha) { $status = 'revisado' }
+        $act = $null; $newSince = ''
+        $wasReviewed = $reviewed.ContainsKey($key)
+        if ($status -eq 'revisar') {
+          try { $act = Get-LastActivity "$projUrl/_apis/git/repositories/$repoEsc/pullRequests/$($p.pullRequestId)" $p.createdBy.id }
+          catch { Write-Output "[aviso] Nao consegui ler votos e comentarios do PR $($p.pullRequestId): ele continua na lista. $($_.Exception.Message)" }
+        }
+        if ($act) {
+          $authorLast = if ($act.push -gt $act.reply) { $act.push } else { $act.reply }
+          # A revisao feita por esta skill vale como acao de revisor, desde que seja do commit atual.
+          $local = [DateTime]::MinValue
+          if ($wasReviewed -and $sha -and $reviewed[$key].commit -eq $sha -and $reviewed[$key].reviewedAt) { $local = ([DateTime]$reviewed[$key].reviewedAt).ToUniversalTime() }
+          if ($act.reviewer) { $wasReviewed = $true }
+          if ($act.review -gt $authorLast) { if (-not $IncludeReviewed) { $status = 'aguardando-autor' } }
+          elseif ($local -gt $authorLast) { if (-not $IncludeReviewed) { $status = 'revisado' } }
+          elseif ($wasReviewed) {
+            $lastReview = if ($act.review -gt $local) { $act.review } else { $local }
+            $newSince = if ($act.push -gt $lastReview) { 'commit' } else { 'resposta' }
+          }
+        }
+        elseif ($status -eq 'revisar' -and -not $IncludeReviewed -and $wasReviewed -and $sha -and $reviewed[$key].commit -eq $sha) { $status = 'revisado' }
         $prs += [pscustomobject][ordered]@{
           id = $p.pullRequestId; status = $status; repo = $r.name; title = $p.title
           author = $p.createdBy.displayName
           created = $created.ToString('yyyy-MM-dd'); ageDays = [int][Math]::Floor(([DateTime]::UtcNow - $created).TotalDays)
           source = $p.sourceRefName -replace '^refs/heads/', ''; target = $p.targetRefName -replace '^refs/heads/', ''
-          commit = $sha; previouslyReviewed = $reviewed.ContainsKey($key)
+          commit = $sha; previouslyReviewed = $wasReviewed; newSinceReview = $newSince
+          lastReviewer = $(if ($act) { $act.reviewer } else { '' }); lastReviewAction = $(if ($act) { $act.action } else { '' })
+          lastReviewAt = $(if ($act -and $act.reviewer) { $act.review.ToString('s') + 'Z' } else { '' })
           url = "$projUrl/_git/$repoEsc/pullrequest/$($p.pullRequestId)"
           windowDays = $r.days; repoNotes = $r.notes
         }
@@ -250,6 +295,6 @@ $outPath = Join-Path $OutDir 'prs.json'
 [IO.File]::WriteAllText($outPath, ($result | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding $false))
 
 Write-Output "REPOSITORIOS:$($repos.Count) FALHAS:$($failures.Count)"
-foreach ($s in 'revisar', 'revisado', 'proprio', 'draft', 'outro-autor', 'antigo') { Write-Output ("{0}: {1}" -f $s, @($prs | Where-Object { $_.status -eq $s }).Count) }
+foreach ($s in 'revisar', 'aguardando-autor', 'revisado', 'proprio', 'draft', 'outro-autor', 'antigo') { Write-Output ("{0}: {1}" -f $s, @($prs | Where-Object { $_.status -eq $s }).Count) }
 foreach ($f in $failures) { Write-Output "[falha] $($f.repo): $($f.error)" }
 Write-Output "PRS:$outPath"
