@@ -18,7 +18,8 @@ skill cuida só de listar, preparar, distribuir e consolidar.
 
 `/pr-review-lote [sessoes | config]`
 
-- Sem argumento: revisa os PRs abertos (passos 1 a 5), com um subagente por PR.
+- Sem argumento: lista os PRs abertos, espera o usuário escolher e revisa os escolhidos (passos 1 a 5),
+  com um subagente por PR.
 - `sessoes`: igual, mas cada PR é revisado numa sessão própria, que o usuário pode abrir e conversar.
 - `config`: mostra a tabela de repositórios, dias e autores para alterar, sem revisar nada.
 
@@ -146,21 +147,49 @@ Vale para `config` e para pedidos diretos ("adiciona o repo X", "tira o Y", "mud
 | incluir os próprios PRs (já entram onde o usuário está em `Autores`) | `-IncludeMine` |
 | revisar de novo mesmo sem commit novo | `-IncludeReviewed` |
 
-Leia o `prs.json` indicado em `PRS:`. Cada PR vem com um `status`; só os `revisar` são analisados. Os demais (`antigo`,
-`draft`, `proprio`, `revisado`, `outro-autor`) aparecem no resumo final, para o usuário saber o que ficou de fora.
+Leia o `prs.json` indicado em `PRS:`. Cada PR vem com um `status`; os `revisar` são os
+disponíveis para revisão. Os demais (`antigo`, `draft`, `proprio`, `revisado`, `outro-autor`) aparecem só
+como totais, para o usuário saber o que ficou de fora.
 
 - `SEM_REPOSITORIOS:` — a lista está vazia: peça as URLs, preencha o arquivo e rode de novo.
 - `[falha]` — aquele repositório não foi consultado. Siga com os outros e informe a falha no resumo:
   sem isso, pareceria que não há PR pendente nele.
 - `[aviso] Nenhum PR aberto de` — autor configurado por nome ou e-mail (não por id) que não apareceu naquele repositório. Repasse no
   resumo: pode ser só falta de PR, mas um nome digitado errado excluiria os PRs dele em silêncio.
-- Se o pedido foi só "quais PRs estão abertos", responda com a lista e pare aqui.
-- Com mais de 10 PRs em `revisar`, mostre a lista e pergunte quais analisar, pois cada análise é
-  completa e tem custo.
+
+### Mostrar a lista e esperar a escolha
+
+Sempre, em todos os modos e mesmo com um único PR, mostre no chat os PRs disponíveis e espere o usuário
+dizer quais revisar. Cada análise é completa e tem custo, e só ele sabe o que interessa agora. Pedidos
+como "revisa todos os PRs abertos" também passam por aqui: o usuário ainda não viu quais são.
+
+```markdown
+**A revisar (3)**
+
+| PR | Repositório | Título | Autor | Idade |
+|---|---|---|---|---|
+| [12301](<url>) | Clientes.App | <título> | João Lima | 9 d |
+| [12350](<url>) | Pedidos.Api | <título> (já revisado, com commit novo) | João Lima | 5 d |
+| [12361](<url>) | Pedidos.Api | <título> | Maria Souza | 3 d |
+
+Fora da lista: 4 já revisados sem commit novo · 2 rascunhos · 23 antigos · 1 repositório com falha (<nome>: <motivo>)
+
+Quais devo revisar? Ex.: `12301, 12361` · `todos` · `todos do Pedidos.Api` · `nenhum`
+```
+
+- Use exatamente essas colunas, com o número do PR como link e o título completo. Mostre todos os
+  disponíveis, sem cortar a lista, em ordem crescente de número do PR.
+- `previouslyReviewed: true` recebe "(já revisado, com commit novo)" no fim do título; com
+  `-IncludeReviewed`, se o commit for o mesmo, "(já revisado)".
+- Encerre o turno com a pergunta. Antes da resposta, não colete contexto, não clone, não abra subagentes
+  nem sessões.
+- Revise só os escolhidos. Aceite número do PR, repositório ou autor; se a resposta for ambígua,
+  confirme. O usuário também pode pedir pelo número um PR que ficou fora da lista.
+- Sem nenhum disponível, diga isso, mostre a linha "Fora da lista" e pare.
 
 ## 2. Coletar o contexto
 
-Um PR por vez, nesta sessão, porque PRs do mesmo repositório usam o mesmo clone:
+Só dos PRs escolhidos. Um por vez, nesta sessão, porque PRs do mesmo repositório usam o mesmo clone:
 
 ```powershell
 & "${CLAUDE_SKILL_DIR}/scripts/Invoke-InRepo.ps1" -Action Context -PrUrl "<url>" -DataDir "<raiz>"
@@ -233,6 +262,7 @@ Ordene os PRs pela gravidade: primeiro os que têm alta, depois média. Os códi
 - **12345 · M.1** <título do achado> — `Arquivo.cs:40`
 
 ## Fora desta revisão
+- Disponíveis, mas não escolhidos: [12301](<url>)
 - Antigos, ainda abertos: 23 em 4 repositórios; os mais recentes: [12001](<url>) (17 d)
 - Já revisados, sem commit novo: [12300](<url>)
 - De autores fora da lista: 4 em Clientes.App
@@ -264,8 +294,8 @@ Só quando o usuário pedir, com `sessoes` ou em palavras: cada sessão ocupa um
 e custa mais que um subagente. Depende da ferramenta `start_session` do app desktop (carregue-a se
 estiver adiada). Sem ela, como no terminal, avise em uma linha e siga com subagentes.
 
-**Revisar em sessões.** Faça os passos 1 e 2 aqui. Com mais de 5 PRs em `revisar`, mostre a lista e
-pergunte quais abrir. Depois, uma chamada por PR:
+**Revisar em sessões.** Faça os passos 1 e 2 aqui, inclusive a escolha dos PRs pelo usuário. Depois, uma
+chamada por PR escolhido:
 
 - `initiation: "user_asked"`, `context: "fresh"`, `use_worktree: false`, `cwd: "<raiz>"`,
   `title: "PR <id> · <repo>"`, `name: "pr-<id>"`. Com a raiz como pasta da sessão, o usuário abre os
@@ -291,5 +321,7 @@ coleta o contexto de novo, com `-OutDir` na mesma pasta: se o commit mudou, conf
 
 ## Execução agendada
 
-Sem usuário para responder, pare no passo 4: grave o resumo em `<raiz>/<data>/resumo.md`, não peça acesso a pastas, não
-abra sessões e não publique comentários. Com mais de 10 PRs, analise os 10 mais antigos dentro da janela e liste o resto.
+Sem usuário para escolher os PRs, só liste: grave a lista do passo 1 em `<raiz>/<data>/resumo.md`, mostre-a
+como resultado e pare. Revise sem perguntar apenas se o próprio texto do agendamento disser quais PRs
+revisar (ex.: "revise todos os do Pedidos.Api"); nesse caso, pare no passo 4 e grave o resumo no mesmo
+arquivo. Em execução agendada, não peça acesso a pastas, não abra sessões e não publique comentários.

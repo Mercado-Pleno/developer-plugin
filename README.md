@@ -45,6 +45,9 @@ claude plugin update developer-plugin@mercado-pleno
 Ou em linguagem natural: "revisa os PRs abertos", "adiciona este repositório na lista de review",
 "revisa os PRs dos últimos 30 dias".
 
+A `pr-review-lote` primeiro mostra os PRs disponíveis e pergunta quais revisar; nada é analisado antes da
+sua escolha.
+
 Cada PR gera um relatório completo e independente em `<data>/PR-<id>-<repositório>/`, e
 no fim sai um resumo de todos. Com `sessoes`, no app desktop, cada PR é revisado numa sessão própria,
 onde dá para tirar dúvidas e escolher os comentários. Para aprofundar só um, peça depois da revisão:
