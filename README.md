@@ -105,6 +105,12 @@ No app desktop, os achados do relatório vêm com caixas de marcar para você es
 qualquer lugar, responda com os códigos (`H.1, M.2`). Os comentários só são
 publicados no PR depois da sua confirmação, e em nome do dono do PAT.
 
+### Votar no PR
+
+As skills também aprovam, aprovam com sugestões, rejeitam ou resetam o seu voto, mas só quando você pede de
+forma explícita: "aprova o PR 12345", "reseta meu voto no 12345". Se o PR recebeu commit depois da revisão, o
+voto é recusado e você decide o que fazer.
+
 ## Contribuindo
 
 Este repositório é público. Não inclua nomes de organização, projetos, repositórios, pessoas, URLs

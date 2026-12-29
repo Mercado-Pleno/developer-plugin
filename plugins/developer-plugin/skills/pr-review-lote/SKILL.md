@@ -326,8 +326,23 @@ assim:
 & "${CLAUDE_SKILL_DIR}/scripts/Invoke-InRepo.ps1" -Action Comment -PrUrl "<url>" -OutDir "<pasta do PR>" -DataDir "<raiz>"
 ```
 
-`-DryRun` mostra os payloads sem publicar. Os comentários saem em nome do dono do PAT. Voto,
-aprovação e resolução de threads ficam com o usuário.
+`-DryRun` mostra os payloads sem publicar. Os comentários saem em nome do dono do PAT.
+Resolver threads, concluir ou abandonar o PR fica com o usuário.
+
+### Votar
+
+Aprovar, aprovar com sugestões, rejeitar ou resetar o voto: só com pedido claro, direto e explícito do
+usuário, pelas regras da seção 8 da `pr-review`. O script não precisa do clone:
+
+```powershell
+& "${CLAUDE_SKILL_DIR}/../pr-review/scripts/Set-PrVote.ps1" -Pr "<url>" -Vote aprovar -Commit <commit revisado>
+```
+
+- O commit revisado está no `estado.json` e na ficha do relatório.
+- Pedido que cita os PRs ("aprova o 12345 e o 12350") vale para eles. Pedido genérico ("aprova todos", "aprova
+  os que estão ok") não diz quais são: liste os PRs, com os achados altos e médios de cada um, e espere a
+  confirmação.
+- Subagentes nunca votam. Uma sessão de PR só vota no PR dela e com pedido feito nela.
 
 ## Uma sessão por PR
 
@@ -368,4 +383,4 @@ coleta o contexto de novo, com `-OutDir` na mesma pasta: se o commit mudou, conf
 Sem usuário para escolher os PRs, só liste: grave a lista do passo 1 em `<raiz>/<data>/resumo.md`, mostre-a
 como resultado e pare. Revise sem perguntar apenas se o próprio texto do agendamento disser quais PRs
 revisar (ex.: "revise todos os do Pedidos.Api"); nesse caso, pare no passo 4 e grave o resumo no mesmo
-arquivo. Em execução agendada, não peça acesso a pastas, não abra sessões e não publique comentários.
+arquivo. Em execução agendada, não peça acesso a pastas, não abra sessões, não publique comentários e não vote.
