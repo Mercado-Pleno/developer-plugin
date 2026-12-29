@@ -1,6 +1,6 @@
 ---
 name: pr-review
-description: Revisa um Pull Request do Azure DevOps (ou a branch local antes do PR) contra o Work Item vinculado — critérios de aceite, Definition of Done — e caça falhas de implementação, vulnerabilidades e problemas de segurança, lacunas de cobertura e cenários de teste ausentes, e fluxos que levam a desvio ou erro inesperado. Entrega um relatório com itens identificados por sigla (A.1, H.1, M.1, L.1, S.1) com achados de prioridade alta, média e baixa e melhorias estéticas, e no fim pergunta quais tópicos comentar no PR, publicando comentários curtos em tom de sugestão. Também registra o voto do usuário no PR (aprovar, aprovar com sugestões, rejeitar ou resetar), só a pedido explícito dele. Use SEMPRE que o usuário disser "revisa o PR", "review do PR 12345", "code review", "revisão de código", "analisa esse PR", "confere se o PR atende a US/os critérios de aceite/o DoD", "pr-review", "aprova o PR 12345", "aprova com sugestões", "rejeita o PR", "reseta meu voto", ou colar o link de um PR pedindo opinião — mesmo sem detalhar. Vale em qualquer repositório cujo origin seja Azure DevOps.
+description: Revisa um Pull Request do Azure DevOps (ou a branch local antes do PR) contra o Work Item vinculado — critérios de aceite, Definition of Done — e caça falhas de implementação, vulnerabilidades e problemas de segurança, lacunas de cobertura e cenários de teste ausentes, e fluxos que levam a desvio ou erro inesperado. Entrega um relatório com itens identificados por sigla (A.1, H.1, M.1, L.1, S.1) com achados de prioridade alta, média e baixa e melhorias estéticas, e no fim pergunta quais tópicos comentar no PR, publicando comentários curtos em tom de sugestão. Também registra o voto do usuário no PR (aprovar, aprovar com sugestões, aguardar o autor, rejeitar ou resetar), só a pedido explícito dele. Use SEMPRE que o usuário disser "revisa o PR", "review do PR 12345", "code review", "revisão de código", "analisa esse PR", "confere se o PR atende a US/os critérios de aceite/o DoD", "pr-review", "aprova o PR 12345", "aprova com sugestões", "marca como aguardando o autor", "rejeita o PR", "reseta meu voto", ou colar o link de um PR pedindo opinião — mesmo sem detalhar. Vale em qualquer repositório cujo origin seja Azure DevOps.
 ---
 
 # Revisão de PR (pr-review)
@@ -291,6 +291,7 @@ pode liberar a integração do código.
 |---|---|---|
 | "aprova o PR" | `aprovar` | Approved |
 | "aprova com sugestões" | `aprovar-com-sugestoes` | Approved with suggestions |
+| "marca como aguardando o autor", "wait for author" | `aguardar-autor` | Wait for author |
 | "rejeita o PR" | `rejeitar` | Rejected |
 | "reseta meu voto", "retira minha aprovação" | `resetar` | Reset feedback |
 
@@ -318,7 +319,7 @@ segue a mesma regra.
   passou por revisão.
 - **Achado alto em aberto** não impede um pedido explícito de aprovação: vote e lembre dele em uma linha.
 - **Comentários escolhidos no mesmo pedido** são publicados antes do voto, depois do "sim" da seção 7.
-- **Outro voto** ("aguardando o autor") e voto em nome de outra pessoa não são suportados: diga isso.
+- **Voto em nome de outra pessoa** não é suportado: diga isso.
 
 Relate o resultado com o que o script imprimir: `VOTO:` traz o antes e o depois, `SEM_MUDANCA:` indica que
 o voto já era esse, e o `[aviso]` de conclusão automática precisa ser repassado. `-DryRun` mostra sem votar.

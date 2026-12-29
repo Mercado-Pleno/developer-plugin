@@ -12,7 +12,8 @@
   URL do PR ou, dentro do repositorio dele, o id.
 
 .PARAMETER Vote
-  aprovar (10), aprovar-com-sugestoes (5), rejeitar (-10) ou resetar (0, retira o voto).
+  aprovar (10), aprovar-com-sugestoes (5), aguardar-autor (-5), rejeitar (-10) ou resetar (0, retira
+  o voto).
 
 .PARAMETER Commit
   Commit revisado, com 40 digitos ("Commit do PR (source)" do context.md). Omitido = nao confere.
@@ -26,7 +27,7 @@
 [CmdletBinding()]
 param(
   [Parameter(Mandatory = $true)][string]$Pr,
-  [Parameter(Mandatory = $true)][ValidateSet('aprovar', 'aprovar-com-sugestoes', 'rejeitar', 'resetar')][string]$Vote,
+  [Parameter(Mandatory = $true)][ValidateSet('aprovar', 'aprovar-com-sugestoes', 'aguardar-autor', 'rejeitar', 'resetar')][string]$Vote,
   [ValidatePattern('^([0-9a-fA-F]{40})?$')][string]$Commit,
   [switch]$DryRun
 )
@@ -35,7 +36,7 @@ $ErrorActionPreference = 'Stop'
 function Fail([string]$msg) { Write-Error $msg; exit 1 }
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-$values = @{ 'aprovar' = 10; 'aprovar-com-sugestoes' = 5; 'rejeitar' = -10; 'resetar' = 0 }
+$values = @{ 'aprovar' = 10; 'aprovar-com-sugestoes' = 5; 'aguardar-autor' = -5; 'rejeitar' = -10; 'resetar' = 0 }
 $names  = @{ 10 = 'aprovado'; 5 = 'aprovado com sugestoes'; 0 = 'sem voto'; -5 = 'aguardando o autor'; -10 = 'rejeitado' }
 $target = $values[$Vote]
 

@@ -331,8 +331,8 @@ Resolver threads, concluir ou abandonar o PR fica com o usuário.
 
 ### Votar
 
-Aprovar, aprovar com sugestões, rejeitar ou resetar o voto: só com pedido claro, direto e explícito do
-usuário, pelas regras da seção 8 da `pr-review`. O script não precisa do clone:
+Aprovar, aprovar com sugestões, marcar como aguardando o autor, rejeitar ou resetar o voto: só com pedido
+claro, direto e explícito do usuário, pelas regras da seção 8 da `pr-review`. O script não precisa do clone:
 
 ```powershell
 & "${CLAUDE_SKILL_DIR}/../pr-review/scripts/Set-PrVote.ps1" -Pr "<url>" -Vote aprovar -Commit <commit revisado>

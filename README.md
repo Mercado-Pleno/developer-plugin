@@ -107,8 +107,8 @@ publicados no PR depois da sua confirmação, e em nome do dono do PAT.
 
 ### Votar no PR
 
-As skills também aprovam, aprovam com sugestões, rejeitam ou resetam o seu voto, mas só quando você pede de
-forma explícita: "aprova o PR 12345", "reseta meu voto no 12345". Se o PR recebeu commit depois da revisão, o
+As skills também aprovam, aprovam com sugestões, marcam como aguardando o autor, rejeitam ou resetam o seu
+voto, mas só quando você pede de forma explícita: "aprova o PR 12345", "reseta meu voto no 12345". Se o PR recebeu commit depois da revisão, o
 voto é recusado e você decide o que fazer.
 
 ## Contribuindo
