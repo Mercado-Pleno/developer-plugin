@@ -9,9 +9,10 @@ Revisão de código de um PR do Azure DevOps com foco em duas perguntas: **o PR 
 WI pede?** e **o que pode dar errado quando isso rodar?** O resultado é um relatório com
 siglas, para o usuário referenciar os itens pelo código, e — com a escolha dele — comentários no PR.
 
-O trabalho de API e git está em dois scripts; você (Claude) faz a análise.
+O trabalho mecânico está em três scripts; você (Claude) faz a análise.
 
 - `scripts/Get-PrReviewContext.ps1` — coleta PR, WIs, diff, policies e threads.
+- `scripts/New-FindingPicker.ps1` — gera, do relatório, a lista de achados com caixas de marcar.
 - `scripts/Add-PrComments.ps1` — publica os comentários escolhidos, um thread por item.
 
 Caminho da skill: `${CLAUDE_SKILL_DIR}`
@@ -200,13 +201,38 @@ L.1. ...
 S.1. `Arquivo.cs:12` — <ajuste>
 ```
 
-Feche o relatório com a pergunta, em texto livre:
+### Perguntar o que comentar
+
+Mostre o relatório no chat e feche com a escolha dos itens.
+
+**Com caixas de marcar:** se houver a ferramenta `show_widget` (carregue-a se estiver adiada, com o
+`read_me` que ela pede), grave o relatório em UTF-8 como `relatorio.md` na pasta do `-OutDir`, se ainda
+não estiver em arquivo, e rode:
+
+```powershell
+& "${CLAUDE_SKILL_DIR}/scripts/New-FindingPicker.ps1" -Report "<caminho do relatório>"
+```
+
+Leia o arquivo indicado em `SELECAO:` e passe o conteúdo inteiro, sem alterar nada, em `widget_code`,
+depois do relatório. Diga em uma linha que dá para marcar os itens e clicar em "Comentar selecionados",
+que preenche a mensagem para o usuário enviar, ou responder com os códigos.
+
+Confira `ACHADOS:` com o Resumo. Se faltar item, o relatório está fora do formato acima (`H.1. <título>` no
+início da linha): corrija-o e rode de novo. Com zero e nenhum achado no Resumo, diga isso e não pergunte.
+
+A lista traz os tópicos de H, M, L e S e os itens de A parciais, ausentes ou a confirmar que não remetem
+a outro achado. Subtópico avulso (ex.: `L.5.2`) continua disponível pelo código.
+
+**Sem essa ferramenta,** como no terminal, ou se ela falhar, pergunte em texto livre:
 
 > Quais tópicos/subtópicos devo comentar no PR? Responda com os códigos (ex.: H.1, M.2, S).
 
+A resposta, marcada ou digitada, só escolhe os itens: a publicação ainda depende do "sim" da seção 7.
+
 Escolher uma seção (ex.: `M`) ou um tópico pai (ex.: `H.1`) inclui todos os filhos. Aceite também
-minúsculas e a forma sem ponto (`h1`, `m 2`). No modo local não há PR para comentar:
-ofereça os textos prontos ou aplicar as correções.
+minúsculas e a forma sem ponto (`h1`, `m 2`). No modo local não há PR para comentar, e o botão da
+lista passa a ser "Usar selecionados": para os itens escolhidos, ofereça os textos prontos ou aplicar as
+correções.
 
 ## 7. Comentários no PR
 

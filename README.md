@@ -101,7 +101,9 @@ autores podem ser ids da tabela no fim do arquivo, nomes ou e-mails:
 | 2 | Maria Souza | maria.souza@exemplo.com |
 ```
 
-Os comentários só são publicados no PR depois da sua confirmação, e em nome do dono do PAT.
+No app desktop, os achados do relatório vêm com caixas de marcar para você escolher o que comentar; em
+qualquer lugar, responda com os códigos (`H.1, M.2`). Os comentários só são
+publicados no PR depois da sua confirmação, e em nome do dono do PAT.
 
 ## Contribuindo
 

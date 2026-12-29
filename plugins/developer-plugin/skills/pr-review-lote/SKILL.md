@@ -348,7 +348,9 @@ chamada por PR escolhido:
   A primeira mensagem da sessão é a abertura do PR (`abertura.md`, na pasta do PR), com o link
   completo, antes de qualquer análise; vale também ao aprofundar um PR.
   A sessão analisa, relê no código os próprios achados altos, roda `Done`, mostra o relatório com o link do arquivo e
-  pergunta quais tópicos comentar. Ela só publica depois do "sim" do usuário nela, pelo passo 5. Deve
+  pergunta quais tópicos comentar, com a lista de caixas de marcar descrita em "Perguntar o que comentar",
+  na seção 6 da `pr-review`, gerada do arquivo de `RELATORIO:`. Ela só publica depois do "sim"
+  do usuário nela, pelo passo 5. Deve
   trabalhar só no PR dela e não alterar `repositorios.md`. Se as instruções comuns forem para um arquivo, grave-o em `<raiz>/<data>/`.
 
 Encerre o turno dizendo quais sessões abriram, com link. Quando terminarem, consolide pelo passo 4 a

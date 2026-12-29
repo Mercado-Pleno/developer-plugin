@@ -1,0 +1,48 @@
+<style>
+#ach { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; line-height: 1.5; }
+#ach th, #ach td { text-align: left; vertical-align: top; padding: 8px 6px; border-bottom: 0.5px solid var(--border); overflow-wrap: anywhere; font-weight: 400; }
+#ach th { font-weight: 500; padding-top: 16px; }
+#ach code { font-size: 12px; color: var(--text-secondary); }
+</style>
+<h2 class="sr-only">Achados da revisão, com caixas para marcar quais comentar</h2>
+<table id="ach">
+<colgroup><col style="width:30px"><col style="width:56px"><col></colgroup>
+{{LINHAS}}
+</table>
+<div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:12px 0">
+<label style="font-size:13px"><input type="checkbox" id="ach-all"> Todos</label>
+<button type="button" id="ach-go" data-prefix="{{PREFIXO}}" aria-describedby="ach-err">{{BOTAO}} ↗</button>
+<span id="ach-count" aria-live="polite" aria-atomic="true" style="font-size:13px; color:var(--text-secondary)">Nenhum marcado</span>
+<span id="ach-err" aria-live="polite" style="font-size:13px; color:var(--text-danger)"></span>
+</div>
+<script>
+(function () {
+  function list(q, root) { return Array.prototype.slice.call((root || document).querySelectorAll(q)); }
+  var all = document.getElementById('ach-all');
+  var boxes = list('#ach input[value]');
+  var groups = list('#ach input[data-group]').map(function (g) { return { head: g, items: list('input[value]', g.closest('tbody')) }; });
+  groups.push({ head: all, items: boxes });
+  var count = document.getElementById('ach-count');
+  var err = document.getElementById('ach-err');
+  function marked(items) { return items.filter(function (b) { return b.checked; }); }
+  function refresh() {
+    groups.forEach(function (g) {
+      var n = marked(g.items).length;
+      g.head.checked = n === g.items.length;
+      g.head.indeterminate = n > 0 && n < g.items.length;
+    });
+    var n = marked(boxes).length;
+    count.textContent = n === 0 ? 'Nenhum marcado' : n + ' de ' + boxes.length + (n === 1 ? ' marcado' : ' marcados');
+    err.textContent = '';
+  }
+  groups.forEach(function (g) {
+    g.head.addEventListener('change', function () { g.items.forEach(function (b) { b.checked = g.head.checked; }); refresh(); });
+  });
+  boxes.forEach(function (b) { b.addEventListener('change', refresh); });
+  document.getElementById('ach-go').addEventListener('click', function () {
+    var m = marked(boxes);
+    if (!m.length) { err.textContent = 'Marque pelo menos um item'; return; }
+    sendPrompt(this.dataset.prefix + ': ' + m.map(function (b) { return b.value; }).join(', '));
+  });
+})();
+</script>
