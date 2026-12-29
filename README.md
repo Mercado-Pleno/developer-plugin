@@ -46,8 +46,12 @@ Ou em linguagem natural: "revisa os PRs abertos", "adiciona este repositório na
 "revisa os PRs dos últimos 30 dias".
 
 A `pr-review-lote` primeiro mostra os PRs disponíveis e pergunta quais revisar; nada é analisado antes da
-sua escolha. Depois que você vota ou comenta num PR, ele sai da sua lista até o autor enviar commit
-ou responder. Só contam as suas ações (as do dono do PAT): PR revisado por um colega continua na sua lista.
+sua escolha. No app desktop, dá para marcar os PRs em caixas na própria lista; em qualquer lugar, responda
+pelo `#Id` da lista ou pelo número do PR.
+
+PR com a sua aprovação ativa não aparece na lista. Nos demais, depois que você vota ou comenta, o PR sai da
+lista até o autor enviar commit ou responder. Só contam as suas ações (as do dono do PAT): PR
+revisado por um colega continua na sua lista.
 
 Cada PR gera um relatório completo e independente em `<data>/PR-<id>-<repositório>/`, e
 no fim sai um resumo de todos. No app desktop, cada PR é revisado numa sessão própria, onde dá para tirar

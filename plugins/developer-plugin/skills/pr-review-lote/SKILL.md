@@ -38,6 +38,7 @@ Tudo fica numa pasta raiz, separada por data e por PR:
   clones/                          clones somente leitura, à parte das pastas do usuário
   2030-01-15/
     prs.json                       PRs listados no dia
+    selecao.html                   a mesma lista, com caixas de marcar
     resumo.md                      resumo do lote
     PR-12345-Pedidos.Api/          relatorio-12345.md, abertura.md, context.md, diff.patch, ...
                                    rascunhos/ para arquivos auxiliares da análise
@@ -147,16 +148,22 @@ Vale para `config` e para pedidos diretos ("adiciona o repo X", "tira o Y", "mud
 | só um repositório (aceita `*`) | `-Repo "Nome*"` |
 | incluir rascunhos | `-IncludeDrafts` |
 | incluir os próprios PRs (já entram onde o usuário está em `Autores`) | `-IncludeMine` |
-| incluir os já revisados e os que aguardam o autor | `-IncludeReviewed` |
+| incluir os já aprovados ou revisados e os que aguardam o autor | `-IncludeReviewed` |
 
 Leia o `prs.json` indicado em `PRS:`. Cada PR vem com um `status`; os `revisar` são os
 disponíveis para revisão. Os demais (`antigo`, `draft`, `proprio`,
-`aguardando-autor`, `revisado`, `outro-autor`) aparecem só
+`aprovado`, `aguardando-autor`, `revisado`, `outro-autor`) aparecem só
 como totais, para o usuário saber o que ficou de fora.
 
 A lista é de quem está usando: o revisor é o **dono do PAT**, identificado pelo id no Azure DevOps. O que
 outros revisores fizeram não tira o PR da lista, porque um PR costuma exigir mais de uma revisão e a de um
-não dispensa a dos demais. O que decide é quem agiu por último, o autor ou o dono do PAT:
+não dispensa a dos demais.
+
+Com **aprovação ativa** do dono do PAT, inclusive "aprovado com sugestões", o PR é `aprovado` e fica fora
+da lista, mesmo que o autor responda ou envie commit depois. Ele só volta se a aprovação deixar de valer:
+retirada pelo usuário ou zerada pela policy do repositório quando chega commit novo.
+
+Sem aprovação ativa, o que decide é quem agiu por último, o autor ou o dono do PAT:
 
 - **Dono do PAT ainda não agiu:** está disponível, mesmo que outros já tenham aprovado ou comentado.
 - **Dono do PAT** (voto ou comentário, inclusive feito à mão no site): `aguardando-autor`, fica fora. A
@@ -179,27 +186,34 @@ como "revisa todos os PRs abertos" também passam por aqui: o usuário ainda nã
 ```markdown
 **A revisar (3)**
 
-| PR | Repositório | Título | Autor | Idade |
-|---|---|---|---|---|
-| [12301](<url>) | Clientes.App | <título> | João Lima | 9 d |
-| [12350](<url>) | Pedidos.Api | <título> (já revisado, com commit novo) | João Lima | 5 d |
-| [12361](<url>) | Pedidos.Api | <título> | Maria Souza | 3 d |
+| #Id | PR | Repositório | Título | Autor | Idade |
+|---|---|---|---|---|---|
+| 1 | [12301](<url>) | Clientes.App | <título> | João Lima | 9 d |
+| 2 | [12350](<url>) | Pedidos.Api | <título> (já revisado, com commit novo) | João Lima | 5 d |
+| 3 | [12361](<url>) | Pedidos.Api | <título> | Maria Souza | 3 d |
 
-Fora da lista: 3 aguardando o autor ([12290](<url>), [12310](<url>), [12344](<url>)) · 4 já revisados · 2 rascunhos · 23 antigos · 1 repositório com falha (<nome>: <motivo>)
+Fora da lista: 2 já aprovados por você · 3 aguardando o autor ([12290](<url>), [12310](<url>), [12344](<url>)) · 4 já revisados · 2 rascunhos · 23 antigos · 1 repositório com falha (<nome>: <motivo>)
 
-Quais devo revisar? Ex.: `12301, 12361` · `todos` · `todos do Pedidos.Api` · `nenhum`
+Quais devo revisar? Ex.: `1, 3` · `12301, 12361` · `todos` · `todos do Pedidos.Api` · `nenhum`
 Cada PR escolhido abre numa sessão própria. Para revisar nesta conversa, acrescente `inline`.
 ```
 
-- Use exatamente essas colunas, com o número do PR como link e o título completo. Mostre todos os
-  disponíveis, sem cortar a lista, em ordem crescente de número do PR.
+- **Com caixas de marcar:** se houver a ferramenta `show_widget` (carregue-a se estiver adiada, com o
+  `read_me` que ela pede), leia o arquivo indicado em `SELECAO:` e passe o conteúdo inteiro, sem alterar
+  nada, em `widget_code`. Ele substitui a tabela, que não deve ser repetida no texto; o título, a linha
+  "Fora da lista" e a pergunta continuam no texto. Diga que dá para marcar os PRs e clicar em "Revisar
+  selecionados", que preenche a mensagem para o usuário enviar, ou responder pelo #Id.
+- **Sem essa ferramenta,** como no terminal, ou se ela falhar, mostre a tabela acima: exatamente essas
+  colunas, com o número do PR como link e o título completo, todos os disponíveis, sem cortar a lista.
+- O `#Id` é o `num` do `prs.json`, em ordem crescente de número do PR. Não renumere. Ele vale para a última
+  lista mostrada: uma nova consulta pode mudar os números.
 - `previouslyReviewed: true` ganha um aviso no fim do título, conforme `newSinceReview`: `commit` é "(já
   revisado, com commit novo)", `resposta` é "(já revisado, com resposta do autor)" e vazio é "(já revisado)".
 - Dos que aguardam o autor, mostre o total e o link de cada um, até 10. Se perguntarem o motivo, use
   `lastReviewAction` e `lastReviewAt`, que são a última ação do próprio usuário no PR.
 - Encerre o turno com a pergunta. Antes da resposta, não colete contexto, não clone, não abra subagentes
   nem sessões.
-- Revise só os escolhidos. Aceite número do PR, repositório ou autor; se a resposta for ambígua,
+- Revise só os escolhidos. Aceite #Id, número do PR, repositório ou autor; se a resposta for ambígua,
   confirme. O usuário também pode pedir pelo número um PR que ficou fora da lista.
 - A última linha muda com o modo: com `inline`, escreva "Os escolhidos serão revisados nesta conversa."; sem
   `start_session`, como no terminal, diga que serão revisados nesta conversa porque ali não há sessões.
@@ -290,6 +304,7 @@ Ordene os PRs pela gravidade: primeiro os que têm alta, depois média. Os códi
 ## Fora desta revisão
 - Disponíveis, mas não escolhidos: [12301](<url>)
 - Antigos, ainda abertos: 23 em 4 repositórios; os mais recentes: [12001](<url>) (17 d)
+- Já aprovados por você: 2
 - Aguardando o autor: [12290](<url>) · Já revisados: [12300](<url>)
 - De autores fora da lista: 4 em Clientes.App
 - Falha ao consultar: <repositório> — <motivo>

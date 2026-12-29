@@ -1,0 +1,41 @@
+<style>
+#sel { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; line-height: 1.4; }
+#sel th, #sel td { text-align: left; vertical-align: top; padding: 8px 6px; border-bottom: 0.5px solid var(--border); overflow-wrap: anywhere; }
+#sel th { font-weight: 500; color: var(--text-secondary); }
+</style>
+<h2 class="sr-only">Lista de PRs disponíveis, com caixas para marcar quais revisar</h2>
+<table id="sel">
+<colgroup><col style="width:30px"><col style="width:36px"><col style="width:62px"><col style="width:140px"><col><col style="width:110px"><col style="width:48px"></colgroup>
+<thead><tr><th><input type="checkbox" id="sel-all" aria-label="Marcar todos"></th><th>#Id</th><th>PR</th><th>Repositório</th><th>Título</th><th>Autor</th><th>Idade</th></tr></thead>
+<tbody>
+{{LINHAS}}
+</tbody>
+</table>
+<div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:12px 0">
+<button type="button" id="sel-go" aria-describedby="sel-err">Revisar selecionados ↗</button>
+<span id="sel-count" aria-live="polite" aria-atomic="true" style="font-size:13px; color:var(--text-secondary)">Nenhum marcado</span>
+<span id="sel-err" aria-live="polite" style="font-size:13px; color:var(--text-danger)"></span>
+</div>
+<script>
+(function () {
+  var all = document.getElementById('sel-all');
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('#sel tbody input'));
+  var count = document.getElementById('sel-count');
+  var err = document.getElementById('sel-err');
+  function marked() { return boxes.filter(function (b) { return b.checked; }); }
+  function refresh() {
+    var n = marked().length;
+    all.checked = n === boxes.length;
+    all.indeterminate = n > 0 && n < boxes.length;
+    count.textContent = n === 0 ? 'Nenhum marcado' : n + ' de ' + boxes.length + (n === 1 ? ' marcado' : ' marcados');
+    err.textContent = '';
+  }
+  all.addEventListener('change', function () { boxes.forEach(function (b) { b.checked = all.checked; }); refresh(); });
+  boxes.forEach(function (b) { b.addEventListener('change', refresh); });
+  document.getElementById('sel-go').addEventListener('click', function () {
+    var m = marked();
+    if (!m.length) { err.textContent = 'Marque pelo menos um PR'; return; }
+    sendPrompt('Revisar os PRs: ' + m.map(function (b) { return '#' + b.dataset.num + ' (' + b.value + ')'; }).join(', '));
+  });
+})();
+</script>

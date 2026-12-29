@@ -10,10 +10,14 @@
     draft     - rascunho
     proprio   - criado pelo dono do PAT, salvo se ele estiver na coluna Autores
     outro-autor - autor fora da coluna Autores do repositorio (vazia = qualquer autor)
+    aprovado  - o dono do PAT tem aprovacao ativa no PR (com ou sem sugestoes). Fica fora mesmo que
+                  o autor responda ou envie commit; volta se a aprovacao for retirada ou zerada
     aguardando-autor - o dono do PAT ja votou ou comentou e o autor nao agiu depois. O que os
                   outros revisores fizeram nao conta: cada um tem a propria lista
     revisado  - ja revisado por esta skill, sem commit nem resposta do autor depois (estado.json)
-  Grava prs.json (UTF-8) em -OutDir e imprime um resumo. Somente leitura no Azure DevOps.
+  Grava em -OutDir, em UTF-8, prs.json e selecao.html (a lista com caixas de marcar) e imprime um
+  resumo. Os PRs a revisar recebem em num o #Id da lista, a partir de 1; nos demais, num e 0.
+  Somente leitura no Azure DevOps.
 
 .PARAMETER Days
   Janela em dias para TODOS os repositorios, so nesta execucao. Omitido = coluna Dias de cada
@@ -38,7 +42,7 @@
   Inclui os PRs do dono do PAT.
 
 .PARAMETER IncludeReviewed
-  Inclui tambem os PRs aguardando-autor e revisado.
+  Inclui tambem os PRs aprovado, aguardando-autor e revisado.
 
 .NOTES
   Requer AZURE_DEVOPS_PAT. Arquivo em ASCII puro: o PowerShell 5.1 le .ps1 sem BOM como ANSI.
@@ -249,8 +253,12 @@ foreach ($r in $repos) {
         elseif ($created -lt $since) { $status = 'antigo' }
         elseif ($p.isDraft -and -not $IncludeDrafts) { $status = 'draft' }
         elseif (-not $IncludeMine -and -not $matched -and $me[$r.org] -and $p.createdBy.id -eq $me[$r.org]) { $status = 'proprio' }
+        # Voto atual do dono do PAT: 10 aprova, 5 aprova com sugestoes. Quando a policy zera os votos a cada
+        # commit, o valor volta a 0 e vale a regra de quem agiu por ultimo.
+        $approved = $me[$r.org] -and @($p.reviewers | Where-Object { $_.id -eq $me[$r.org] -and $_.vote -ge 5 }).Count -gt 0
+        if ($status -eq 'revisar' -and $approved -and -not $IncludeReviewed) { $status = 'aprovado' }
         $act = $null; $newSince = ''
-        $wasReviewed = $reviewed.ContainsKey($key)
+        $wasReviewed = $approved -or $reviewed.ContainsKey($key)
         if ($status -eq 'revisar' -and $me[$r.org]) {
           try { $act = Get-LastActivity "$projUrl/_apis/git/repositories/$repoEsc/pullRequests/$($p.pullRequestId)" $p.createdBy.id $me[$r.org] }
           catch { Write-Output "[aviso] Nao consegui ler votos e comentarios do PR $($p.pullRequestId): ele continua na lista. $($_.Exception.Message)" }
@@ -259,7 +267,7 @@ foreach ($r in $repos) {
           $authorLast = if ($act.push -gt $act.reply) { $act.push } else { $act.reply }
           # A revisao feita por esta skill vale como acao do dono do PAT, desde que seja do commit atual.
           $local = [DateTime]::MinValue
-          if ($wasReviewed -and $sha -and $reviewed[$key].commit -eq $sha -and $reviewed[$key].reviewedAt) { $local = ([DateTime]$reviewed[$key].reviewedAt).ToUniversalTime() }
+          if ($reviewed.ContainsKey($key) -and $sha -and $reviewed[$key].commit -eq $sha -and $reviewed[$key].reviewedAt) { $local = ([DateTime]$reviewed[$key].reviewedAt).ToUniversalTime() }
           if ($act.action) { $wasReviewed = $true }
           if ($act.review -gt $authorLast) { if (-not $IncludeReviewed) { $status = 'aguardando-autor' } }
           elseif ($local -gt $authorLast) { if (-not $IncludeReviewed) { $status = 'revisado' } }
@@ -268,9 +276,9 @@ foreach ($r in $repos) {
             $newSince = if ($act.push -gt $lastReview) { 'commit' } else { 'resposta' }
           }
         }
-        elseif ($status -eq 'revisar' -and -not $IncludeReviewed -and $wasReviewed -and $sha -and $reviewed[$key].commit -eq $sha) { $status = 'revisado' }
+        elseif ($status -eq 'revisar' -and -not $IncludeReviewed -and $reviewed.ContainsKey($key) -and $sha -and $reviewed[$key].commit -eq $sha) { $status = 'revisado' }
         $prs += [pscustomobject][ordered]@{
-          id = $p.pullRequestId; status = $status; repo = $r.name; title = $p.title
+          num = 0; id = $p.pullRequestId; status = $status; repo = $r.name; title = $p.title
           author = $p.createdBy.displayName
           created = $created.ToString('yyyy-MM-dd'); ageDays = [int][Math]::Floor(([DateTime]::UtcNow - $created).TotalDays)
           source = $p.sourceRefName -replace '^refs/heads/', ''; target = $p.targetRefName -replace '^refs/heads/', ''
@@ -294,11 +302,31 @@ foreach ($r in $repos) {
 # ---------- saida ----------
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 $prs = @($prs | Sort-Object repo, id)
+$list = @($prs | Where-Object { $_.status -eq 'revisar' } | Sort-Object id)
+for ($i = 0; $i -lt $list.Count; $i++) { $list[$i].num = $i + 1 }
 $result = [ordered]@{ generatedAt = (Get-Date).ToString('s'); repositories = @($repos | Select-Object name, days, authors); failures = @($failures); pullRequests = $prs }
 $outPath = Join-Path $OutDir 'prs.json'
 [IO.File]::WriteAllText($outPath, ($result | ConvertTo-Json -Depth 6), (New-Object Text.UTF8Encoding $false))
 
+# Titulo e autor vem do PR: sem escapar, um titulo com HTML rodaria na lista.
+function Encode([string]$text) { return [Net.WebUtility]::HtmlEncode($text) }
+$pickPath = Join-Path $OutDir 'selecao.html'
+$rows = foreach ($p in $list) {
+  $note = ''
+  if ($p.previouslyReviewed) {
+    $why = switch ($p.newSinceReview) { 'commit' { ', com commit novo' } 'resposta' { ', com resposta do autor' } default { '' } }
+    $note = " <span style='color:var(--text-secondary)'>(j&aacute; revisado$why)</span>"
+  }
+  '<tr><td><input type="checkbox" id="pr{0}" data-num="{0}" value="{1}" aria-label="PR {1}"></td><td><label for="pr{0}">{0}</label></td><td><a href="{2}">{1}</a></td><td>{3}</td><td>{4}{5}</td><td>{6}</td><td>{7} d</td></tr>' -f $p.num, $p.id, (Encode $p.url), (Encode $p.repo), (Encode $p.title), $note, (Encode $p.author), $p.ageDays
+}
+if ($list) {
+  $template = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\assets\selecao.modelo.html'), [Text.Encoding]::UTF8)
+  [IO.File]::WriteAllText($pickPath, $template.Replace('{{LINHAS}}', ($rows -join "`n")), (New-Object Text.UTF8Encoding $false))
+}
+elseif (Test-Path $pickPath) { Remove-Item $pickPath }
+
 Write-Output "REPOSITORIOS:$($repos.Count) FALHAS:$($failures.Count)"
-foreach ($s in 'revisar', 'aguardando-autor', 'revisado', 'proprio', 'draft', 'outro-autor', 'antigo') { Write-Output ("{0}: {1}" -f $s, @($prs | Where-Object { $_.status -eq $s }).Count) }
+foreach ($s in 'revisar', 'aprovado', 'aguardando-autor', 'revisado', 'proprio', 'draft', 'outro-autor', 'antigo') { Write-Output ("{0}: {1}" -f $s, @($prs | Where-Object { $_.status -eq $s }).Count) }
 foreach ($f in $failures) { Write-Output "[falha] $($f.repo): $($f.error)" }
 Write-Output "PRS:$outPath"
+if ($list) { Write-Output "SELECAO:$pickPath" }
